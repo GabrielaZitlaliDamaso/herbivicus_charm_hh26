@@ -1,0 +1,117 @@
+#include <Wire.h>
+#include "rgb_lcd.h"
+#include <math.h>
+
+#if defined(ARDUINO_ARCH_AVR)
+#define debug  Serial
+#elif defined(ARDUINO_ARCH_SAMD) ||  defined(ARDUINO_ARCH_SAM)
+#define debug  SerialUSB
+#else
+#define debug  Serial
+#endif
+
+rgb_lcd lcd;
+
+const int buzzer = 6; // connected to pin load 6
+const int trig_pin = 9; // connected to pin 9
+const int echo_pin = 10; // connected to pin 10
+const int buttonT = 8;// connected pin 8 to button
+float timing = 0.0;
+float distance = 0.0;
+
+const int B = 4275000;            // B value of the thermistor
+const int R0 = 100000;            // R0 = 100k
+const int pinTempSensor = A0;     // Grove - Temperature Sensor connect to A0
+const int water_pump = 4;
+
+int Moisture_sensorPin = A1;
+int Moisture_sensorValue = 0;
+
+int buttonState = 0;
+
+void setup() {
+      Serial.begin(9600);
+
+      pinMode(echo_pin, INPUT);
+      pinMode(trig_pin, OUTPUT);
+      pinMode(buzzer, OUTPUT);
+      pinMode(buttonT, INPUT_PULLUP);
+      pinMode(water_pump, OUTPUT);
+
+      digitalWrite(trig_pin, LOW);
+      digitalWrite(buzzer, LOW);
+      digitalWrite(water_pump, LOW);
+
+      lcd.begin(16, 2);
+      lcd.setRGB(30, 115, 100);// Set up screen display
+
+}
+
+void loop() {
+
+      //Generating High frequency wave
+      digitalWrite(trig_pin,  LOW);
+      delay(2);
+
+      digitalWrite(trig_pin, HIGH);
+      delay(10);
+      digitalWrite(trig_pin, LOW);
+
+      //Calculating distance between buzzer and object
+      timing = pulseIn(echo_pin, HIGH);
+      distance = (timing * 0.034)/2;
+
+      int a = analogRead(pinTempSensor);
+      Moisture_sensorValue = analogRead(Moisture_sensorPin);
+
+      int R = 1023.0/a-1.0;
+      R = R0*R;
+
+      int temperature = 1.0/(log(R/R0)/B+1/298.15)-273.15; // convert to temperature via datasheet
+
+      Serial.print("Distance: ");
+      Serial.print(distance);
+      Serial.print("cm | ");
+      Serial.print(distance / 2.54);
+      Serial.println("in");
+
+      buttonState = digitalRead(buttonT);
+
+      if(distance <= 20){
+        tone(buzzer, 50);
+        //noTone(buzzer);
+        lcd.setRGB(245, 0, 0);
+        lcd.setCursor(0,0);
+        lcd.print("Beware");
+
+      } else {
+        noTone(buzzer);
+        lcd.setCursor(0,0);
+        lcd.print("        ");
+        lcd.setRGB(85, 85, 85);
+        if (buttonState == HIGH) {
+            // If pressed, turn the LED on
+            lcd.setCursor(0,0);
+            lcd.print("T: ");
+            lcd.print(temperature);
+            lcd.print("C");
+            delay(5000);
+            lcd.clear();
+            //lcd.print(temperature, "C");
+          } else {
+            // Otherwise, turn the LED off
+            lcd.setCursor(0,0);
+            lcd.print("M:");
+            lcd.print(Moisture_sensorValue);
+                if(Moisture_sensorValue <= 300){
+                    digitalWrite(water_pump, HIGH);
+                  }else{
+                    digitalWrite(water_pump, LOW);
+                  }
+            }
+
+        }
+
+      delay(100);
+
+}
